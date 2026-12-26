@@ -1,6 +1,9 @@
 //! Headless contrast checks for explicitly declared GPUI Kit theme colors.
 //! A report is not a WCAG conformance claim: layout and resolved fallbacks matter.
 use serde::{Deserialize, Serialize};
+
+mod advanced;
+pub use advanced::{AdvancedOptions, Diagnostic, Severity};
 use std::{
     collections::{BTreeMap, BTreeSet},
     error::Error,
@@ -129,7 +132,7 @@ fn parse_color_with_note(value: &str) -> Result<(Color, Option<String>), String>
         ),
         None => (base, None),
     };
-    let lowercase = name.to_ascii_lowercase();
+    let lowercase = name.to_lowercase();
     // Pinned GPUI Kit special-cases these three names before its
     // case-insensitive ColorName parser (which excludes the three variants).
     if matches!(lowercase.as_str(), "slate" | "zinc" | "stone") && name != lowercase {
@@ -241,6 +244,8 @@ pub enum Status {
 pub enum Kind {
     Text,
     BoundaryCandidate,
+    EditorText,
+    EditorActiveLine,
 }
 
 #[derive(Debug, Serialize)]
@@ -262,6 +267,8 @@ pub struct ThemeReport {
     pub name: String,
     pub mode: Mode,
     pub checks: Vec<Check>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub diagnostics: Vec<Diagnostic>,
 }
 
 impl ThemeReport {
@@ -409,7 +416,46 @@ fn evaluate(theme: &Theme, fg: &'static str, bg: &'static str, kind: Kind) -> Ch
 /// Check the explicitly declared semantic pairs in a GPUI Kit JSON theme set.
 /// This does not expand derived/default theme values or certify an entire UI.
 pub fn audit_json(json: &str, options: Options) -> Result<Report, AuditError> {
-    let input: ThemeSet = serde_json::from_str(json).map_err(AuditError::Json)?;
+    audit_json_with_options(json, options, AdvancedOptions::default())
+}
+
+/// Audit explicitly declared semantic colors plus optional editor and compatibility checks.
+/// The advanced modes are pinned to GPUI Kit 1.1.0; they do not certify rendered accessibility.
+///
+/// # Example
+///
+/// ```
+/// use gpui_theme_check::{audit_json_with_options, AdvancedOptions, Kind, Options, Status};
+/// let json = r##"{
+///   "name": "Example",
+///   "themes": [{ "name": "Light", "mode": "light",
+///     "colors": { "foreground": "black", "background": "white" },
+///     "highlight": { "editor.background": "#fff", "editor.active_line.background": "#f5f5f5",
+///       "syntax": { "link_uri": { "color": "#6a7293" } } } }]
+/// }"##;
+/// let report = audit_json_with_options(json, Options::default(),
+///     AdvancedOptions { editor: true, compatibility: true })?;
+/// let checks = &report.themes[0].checks;
+/// assert!(checks.iter().any(|c| c.foreground == "highlight.syntax.link_uri.color"
+///     && c.kind == Kind::EditorText && c.status == Status::Pass));
+/// assert!(checks.iter().any(|c| c.foreground == "highlight.syntax.link_uri.color"
+///     && c.kind == Kind::EditorActiveLine && c.status == Status::Fail));
+/// # Ok::<(), gpui_theme_check::AuditError>(())
+/// ```
+pub fn audit_json_with_options(
+    json: &str,
+    options: Options,
+    advanced_options: AdvancedOptions,
+) -> Result<Report, AuditError> {
+    let (input, raw) = if advanced_options.editor || advanced_options.compatibility {
+        let (input, raw) = advanced::parse_input(json).map_err(AuditError::Json)?;
+        (input, Some(raw))
+    } else {
+        (
+            serde_json::from_str::<ThemeSet>(json).map_err(AuditError::Json)?,
+            None,
+        )
+    };
     if input.themes.is_empty() {
         return Err(AuditError::EmptyThemes);
     }
@@ -425,7 +471,8 @@ pub fn audit_json(json: &str, options: Options) -> Result<Report, AuditError> {
     let themes = input
         .themes
         .into_iter()
-        .map(|theme| {
+        .enumerate()
+        .map(|(index, theme)| {
             let mut checks = TEXT_PAIRS
                 .iter()
                 .map(|&(fg, bg)| evaluate(&theme, fg, bg, Kind::Text))
@@ -437,10 +484,19 @@ pub fn audit_json(json: &str, options: Options) -> Result<Report, AuditError> {
                         .map(|&(fg, bg)| evaluate(&theme, fg, bg, Kind::BoundaryCandidate)),
                 );
             }
+            let diagnostics = if let Some(ref raw) = raw {
+                let (extra_checks, findings) =
+                    advanced::inspect(&theme, &raw[index], index, advanced_options);
+                checks.extend(extra_checks);
+                findings
+            } else {
+                Vec::new()
+            };
             ThemeReport {
                 name: theme.name,
                 mode: theme.mode,
                 checks,
+                diagnostics,
             }
         })
         .collect();
@@ -622,5 +678,115 @@ mod tests {
         )
         .unwrap();
         assert_eq!(report.themes[0].checks[0].status, Status::NotEvaluated);
+    }
+}
+
+#[cfg(test)]
+mod contrast_invariants {
+    use super::*;
+
+    #[test]
+    fn opaque_contrast_is_symmetric_bounded_and_reflexive() {
+        let colors = [
+            "#000000",
+            "#ffffff",
+            "#abcdef",
+            "#123456",
+            "#0a0b0c",
+            "#777777",
+            "#ffff00",
+            "#00ff00",
+            "#ff0000",
+            "#0000ff",
+            "neutral-500",
+            "stone-950",
+            "sky-50",
+            "blac\u{212a}",
+        ]
+        .map(|value| parse_color(value).unwrap());
+        for &a in &colors {
+            assert_eq!(a.contrast(a), 1.);
+            for &b in &colors {
+                let ratio = a.contrast(b);
+                assert!((1.0..=21.0).contains(&ratio));
+                assert_eq!(ratio, b.contrast(a));
+            }
+        }
+        assert_eq!(Color::from_hsl(360., 1., 0.5), Color::from_hsl(0., 1., 0.5));
+    }
+
+    #[test]
+    fn source_over_respects_transparent_opaque_and_partial_alpha() {
+        let background = parse_color("#abcdef").unwrap();
+        assert_eq!(
+            parse_color("#11223300").unwrap().over(background),
+            background
+        );
+        assert_eq!(
+            parse_color("#112233ff").unwrap().over(background),
+            parse_color("#112233").unwrap()
+        );
+        let gray = parse_color("#00000080")
+            .unwrap()
+            .over(parse_color("#ffffff").unwrap());
+        for channel in gray.rgb {
+            assert!((channel - 127. / 255.).abs() < 1e-12);
+        }
+        assert_eq!(gray.alpha, 1.);
+        let transparent = parse_color("#abc0")
+            .unwrap()
+            .over(parse_color("#abcdef").unwrap());
+        assert_eq!(transparent, background);
+    }
+
+    #[test]
+    fn thresholds_are_decided_before_display_rounding_for_text_and_boundary() {
+        // Independent WCAG calculations on white, either side of each exact
+        // threshold. All four format to the same respective three-decimal target.
+        for (fg, input, expected_fg, expected_input) in [
+            ("#006ffb", "#0099ff", Status::Fail, Status::Fail),
+            ("#00829b", "#009de9", Status::Pass, Status::Pass),
+        ] {
+            let json =
+                serde_json::json!({"name":"set","themes":[{"name":"theme","mode":"light","colors":{
+                "background":"white","foreground":fg,"input.border":input}}]})
+                .to_string();
+            let report = audit_json(&json, Options { boundaries: true }).unwrap();
+            let checks = &report.themes[0].checks;
+            assert_eq!(checks[0].status, expected_fg);
+            assert_eq!(format!("{:.3}", checks[0].ratio.unwrap()), "4.500");
+            let boundary = checks
+                .iter()
+                .find(|c| c.foreground == "input.border")
+                .unwrap();
+            assert_eq!(boundary.status, expected_input);
+            assert_eq!(format!("{:.3}", boundary.ratio.unwrap()), "3.000");
+        }
+    }
+
+    #[test]
+    fn malformed_required_fields_and_duplicate_variants_reject_in_both_modes() {
+        for bad in [
+            "{",
+            r#"{"name":"set","themes":[]}"#,
+            r#"{"name":"","themes":[{"name":"Light","mode":"light","colors":{}}]}"#,
+            r#"{"name":"set","themes":[{"name":"Light","mode":"invalid","colors":{}}]}"#,
+            r#"{"name":"set","themes":[{"name":"Light","colors":{}}]}"#,
+            r#"{"name":"set","themes":[{"name":"Light","mode":"light","colors":{"foreground":"white","foreground":null}}]}"#,
+            r#"{"name":"set","themes":[{"name":"Light","mode":"light","colors":{}},{"name":"Light","mode":"dark","colors":{}}]}"#,
+        ] {
+            assert!(audit_json(bad, Options::default()).is_err());
+            assert!(
+                audit_json_with_options(
+                    bad,
+                    Options::default(),
+                    AdvancedOptions {
+                        editor: true,
+                        compatibility: true
+                    }
+                )
+                .is_err()
+            );
+        }
     }
 }

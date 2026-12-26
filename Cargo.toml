@@ -1,9 +1,9 @@
 [package]
 name = "gpui-theme-check"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.85"
-description = "Headless contrast auditing for explicitly declared GPUI Kit theme colors"
+description = "Headless contrast and compatibility auditing for GPUI Kit JSON themes"
 license = "Apache-2.0"
 repository = "https://github.com/Khangdz82/gpui-theme-check"
 keywords = ["gpui", "theme", "accessibility", "contrast", "cli"]
