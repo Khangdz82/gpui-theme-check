@@ -1,0 +1,24 @@
+{
+  "name": "Editor audit example",
+  "themes": [{
+    "name": "Editor light",
+    "mode": "light",
+    "colors": {
+      "background": "#ffffff",
+      "foreground": "#000000",
+      "button.primary.background": "linear-gradient(135deg, #123456, white)",
+      "accordion.hover.background": "#dddddd"
+    },
+    "highlight": {
+      "editor.background": "#ffffff",
+      "editor.active_line.background": "#f5f5f5",
+      "syntax": {
+        "comment": { "color": "#007fff" },
+        "comment.doc": { "color": "#ffffff" },
+        "comment_doc": { "color": "#000000" },
+        "emphasis": { "font_style": "italic" },
+        "link_uri": { "color": "#6a7293" }
+      }
+    }
+  }]
+}

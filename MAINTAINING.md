@@ -7,13 +7,13 @@ The maintainer's job is to solve actual user problems over time: triage reports,
 Classify incoming reports by parser parity, misleading pass/fail, unsupported runtime resolution, baseline/CLI behavior, platform/MSRV compatibility, documentation or supply-chain concerns. Request the minimal reproduction when needed. Prioritize false passes and broken exit semantics over cosmetic changes.
 
 1. Reproduce the behavior on the reported version; record input and output without personal data.
-2. Verify the pinned renderer/Kit source rather than guessing. Existing rules apply to explicitly declared semantic pairs only.
+2. Verify the pinned renderer/Kit source rather than guessing. Existing contrast rules apply to explicitly declared semantic/editor pairs only; compatibility findings are separate from render observations.
 3. Add a regression test that fails first, fix narrowly, then run real CLI and the full matrix.
 4. Have a human review the rationale, tests, source attribution, limitations and compatibility. Do not mark someone's personal review on their behalf.
 5. Record the outcome and known limitations in a changelog entry; explain migration if needed.
 
 When updating GPUI Kit support:
-- Pin the actual Kit revision and its GPUI version. Review schema, theme registry, parser, color transformations and each role's real usage at that revision.
+- Pin the actual Kit revision and its GPUI version. Review both generated schema and actual runtime serde names, theme registry, parser, color transformations, tree-sitter feature variants, and each role's real usage at that revision.
 - Regenerate compact palette values only from the versioned source; retain applicable original notices and record the source revision. Compare representative values against independent WCAG math.
 - Never blindly expand missing/default/derived colors; document unknown coverage. Gradients and real parent surfaces need separate evidence.
 - Validate legitimate themes from different sources locally with their provenance. Do not redistribute assets without license/permission.
@@ -23,14 +23,14 @@ When updating GPUI Kit support:
 
 Version according to SemVer. At 0.x, patch releases are compatible fixes/documentation; minor releases signal feature additions or intentional incompatible pre-1.0 API/CLI/report changes with explicit migration notes. Maintain Rust 1.85.0 until a genuine need requires a documented MSRV change. Keep the lockfile current only through deliberate dependency changes and re-test MSRV after updating it. Avoid unnecessary dependencies and GUI runtime coupling.
 
-The CI workflow has a six-job Windows/Linux/macOS × stable/1.85.0 matrix, stable formatting/Clippy and CLI smoke tests; Linux stable also verifies the local crate package. The repository must actually run the workflow before claiming cross-platform support. PR CI has read-only permission and no release credentials or artifact-upload step.
+The CI workflow retains six Windows/Linux/macOS × stable/1.85.0 test combinations across five hosted jobs. Windows/Linux keep four parallel jobs; one macOS job runs both toolchains with separately logged install, locked dependency, all-targets, doctest and CLI smoke steps. Stable formatting/Clippy remain on each OS; Linux stable also builds API documentation with warnings denied and verifies the local crate package. A failed stable check must fail the whole macOS job, but it does not suppress the independent MSRV checks if their own setup succeeds. Only obsolete runs of the same PR are cancelled; main pushes and manual runs have unique run-ID groups. GitHub's [initial run](https://github.com/Khangdz82/gpui-theme-check/actions/runs/51956913902) recorded 302–303 s macOS queue waits versus 28–30 s execution, while Windows/Linux waited 2–7 s. The [first release-check attempt](https://github.com/Khangdz82/gpui-theme-check/actions/runs/51958091525/job/160644878454) could not acquire a macOS stable runner and was cancelled after 15 minutes; the successful rerun waited 303 s and executed in 34 s. Reducing macOS runner requests targets that bottleneck; it increases serial execution on that runner and cannot guarantee shorter queues. No new dependency cache is added because successful job execution was already under a minute. The repository must actually run the workflow before claiming cross-platform support. PR CI has read-only permission and no release credentials or artifact-upload step.
 
 ## Release readiness (human-controlled)
 
 Before any release:
 - [ ] Confirm a concrete use case or issue addressed, and human review of the diff.
 - [ ] All relevant hosted jobs pass on the commit being released (including 1.85.0).
-- [ ] Run the CLI smoke, package-list and package-verify scripts; review file list, license notices and examples.
+- [ ] Run the CLI smoke, package-list and package-verify scripts; review file list, license notices and examples. Test all targets and doctests from the verified unpacked archive at `target/package/gpui-theme-check-X.Y.Z/Cargo.toml` before publishing the exact release commit.
 - [ ] Inspect the changelog, compatibility and baseline/coverage migration instructions.
 - [ ] Recheck that no personal paths/data, verification corpora, downloaded toolchains, target files, credentials or tokens are included in the package/repository. Ensure the repository's private-vulnerability reporting/contact is usable before directing people to it.
 - [ ] Verify repository metadata points to the actual public project and recheck the intended package name on crates.io before any release.
