@@ -1,0 +1,5 @@
+# Keep Bash CI entry points and workflow YAML portable on Windows checkouts.
+* text=auto eol=lf
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

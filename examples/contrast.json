@@ -1,0 +1,31 @@
+{
+  "name": "Example",
+  "themes": [
+    {
+      "name": "Readable light",
+      "mode": "light",
+      "colors": {
+        "background": "white",
+        "foreground": "neutral-950",
+        "primary.background": "neutral-900",
+        "primary.foreground": "white",
+        "muted.background": "neutral-100",
+        "muted.foreground": "#333333",
+        "input.border": "neutral-200",
+        "ring": "#666666"
+      }
+    },
+    {
+      "name": "Low contrast dark",
+      "mode": "dark",
+      "colors": {
+        "background": "#0a0a0a",
+        "foreground": "#2f2f2f",
+        "accent.background": "#ffffff40",
+        "accent.foreground": "#ffffff",
+        "input.border": "#2f2f2f",
+        "ring": "#2f2f2f"
+      }
+    }
+  ]
+}

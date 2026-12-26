@@ -1,0 +1,4 @@
+# Rust builds and isolated toolchain downloads.
+/target/
+# Local third-party compatibility corpora, private verification reports and baselines.
+/verification/

@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Rust ${{ matrix.rust }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        rust: ["1.85.0", stable]
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: always
+      TOOLCHAIN: ${{ matrix.rust }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install selected Rust toolchain
+        run: |
+          rustup toolchain install "$TOOLCHAIN" --profile minimal --no-self-update
+          rustc +"$TOOLCHAIN" --version
+          cargo +"$TOOLCHAIN" --version
+
+      - name: Install lint components on stable
+        if: matrix.rust == 'stable'
+        run: rustup component add --toolchain stable rustfmt clippy
+
+      - name: Check formatting on stable
+        if: matrix.rust == 'stable'
+        run: cargo +stable fmt --all -- --check
+
+      - name: Clippy on stable
+        if: matrix.rust == 'stable'
+        run: cargo +stable clippy --locked --all-targets -- -D warnings
+
+      - name: Test all targets on selected Rust
+        run: cargo +"$TOOLCHAIN" test --locked --all-targets
+
+      - name: Test documentation on selected Rust
+        run: cargo +"$TOOLCHAIN" test --locked --doc
+
+      - name: Smoke test a deliberate contrast regression
+        run: bash scripts/ci-smoke.sh "$TOOLCHAIN"
+
+      - name: Verify package contents and local build
+        if: matrix.os == 'ubuntu-latest' && matrix.rust == 'stable'
+        run: bash scripts/check-package.sh stable

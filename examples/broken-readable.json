@@ -1,0 +1,13 @@
+{
+  "name": "Readable",
+  "themes": [
+    {
+      "name": "light",
+      "mode": "light",
+      "colors": {
+        "background": "white",
+        "foreground": "white"
+      }
+    }
+  ]
+}

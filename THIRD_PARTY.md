@@ -1,0 +1,9 @@
+# Third-party data
+
+`src/palette.json` is a compact transformation of the HSL channel values in GPUI Kit's `crates/component/src/theme/default-colors.json` at commit [694c9733ec2b6d28ca06ad2b436ef51ffa0cef98](https://github.com/longbridge/gpui-kit/blob/694c9733ec2b6d28ca06ad2b436ef51ffa0cef98/crates/component/src/theme/default-colors.json). It extracts only the named HSL numbers from that data (no copied implementation). GPUI Kit's source references the [shadcn/ui palette](https://github.com/shadcn-ui/ui/blob/a46eea77a6680fc40cee9fa1f209e77931068f35/apps/v4/public/r/colors/index.json).
+
+`verification/upstream-default-theme.json` is the unmodified default theme at the same [GPUI Kit commit](https://github.com/longbridge/gpui-kit/blob/694c9733ec2b6d28ca06ad2b436ef51ffa0cef98/crates/component/src/theme/default-theme.json), retained locally solely as a compatibility fixture. Its author and original source references remain in the file. This directory is excluded from the Cargo package.
+
+Copyright 2024 - 2026 Longbridge <https://longbridge.com>. The upstream GPUI Kit component crate is Apache-2.0 licensed; its license is included in LICENSE-APACHE. The project code itself is licensed under the canonical Apache-2.0 text in LICENSE.
+
+The referenced shadcn/ui upstream also has an MIT license, copyright (c) 2023 shadcn; see the retained LICENSE-SHADCN-MIT, sourced from [LICENSE.md at the upstream palette commit](https://github.com/shadcn-ui/ui/blob/a46eea77a6680fc40cee9fa1f209e77931068f35/LICENSE.md). No NOTICE file was present at either referenced GPUI Kit or shadcn/ui revision. Preserve these files in any future distribution.
