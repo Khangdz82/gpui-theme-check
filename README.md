@@ -104,7 +104,7 @@ The 0.1.0 `audit_json` signature, `Options`, `Kind` (only `Text` and `BoundaryCa
 
 ## Contributing and maintenance
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for bug-report and test instructions, [MAINTAINING.md](MAINTAINING.md) for triage, upstream/versioning and manual-release checks, [CHANGELOG.md](CHANGELOG.md) for current changes, and [SECURITY.md](SECURITY.md) for reporting sensitive problems. The GitHub Actions matrix covers stable and 1.85.0 on Windows/Linux/macOS, using one macOS runner with independent checks for both toolchains. Windows and Linux keep parallel toolchain jobs. It is test-only, read-only and does not publish/upload packages. To reproduce the CLI and package smoke checks locally in Bash:
+See [CONTRIBUTING.md](CONTRIBUTING.md) for bug-report and test instructions, [MAINTAINING.md](MAINTAINING.md) for triage, upstream/versioning and manual-release checks, [CHANGELOG.md](CHANGELOG.md) for current changes, and [SECURITY.md](SECURITY.md) for reporting sensitive problems. The GitHub Actions matrix covers stable and 1.85.0 on Windows/Linux/macOS, using one standard macOS 15 ARM64 runner with independent checks for both toolchains (not a current macOS 26 test). Windows and Linux keep parallel toolchain jobs. It is test-only, read-only and does not publish/upload packages. To reproduce the CLI and package smoke checks locally in Bash:
 
 ```sh
 bash scripts/ci-smoke.sh stable
