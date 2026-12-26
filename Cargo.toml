@@ -8,8 +8,8 @@ license = "Apache-2.0"
 repository = "https://github.com/Khangdz82/gpui-theme-check"
 keywords = ["gpui", "theme", "accessibility", "contrast", "cli"]
 categories = ["command-line-utilities", "development-tools"]
-# Local prototype. Do not permit accidental cargo publish.
-publish = false
+# Publication is restricted to the official registry and remains manual.
+publish = ["crates-io"]
 exclude = ["/verification", "/.github", "/scripts"]
 
 [dependencies]

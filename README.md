@@ -1,6 +1,6 @@
 # GPUI Theme Check
 
-**Public source preview; crate not published.** A small Rust library and command-line checker for explicitly declared semantic color pairs in [GPUI Kit](https://github.com/longbridge/gpui-kit) JSON theme sets. It runs headlessly without GPUI, wgpu, a window server, or GPU drivers, which makes it useful in a normal theme repository's CI.
+A small Rust library and command-line checker for explicitly declared semantic color pairs in [GPUI Kit](https://github.com/longbridge/gpui-kit) JSON theme sets. It runs headlessly without GPUI, wgpu, a window server, or GPU drivers, which makes it useful in a normal theme repository's CI.
 
 ## Why
 
@@ -10,7 +10,13 @@ GPUI-RSX also offers a theme audit for RSX projects. This tool instead accepts p
 
 ## Usage
 
-Using Windows, macOS or Linux with Rust installed:
+Using Windows, macOS or Linux with Rust installed, install a released crate version from crates.io (when available):
+
+```sh
+cargo install gpui-theme-check --version 0.1.0 --locked
+```
+
+To install directly from a checkout instead, use `cargo install --path . --locked`. Use the checkout to try the included examples and run the tests:
 
 ```sh
 cargo run -- examples/readable.json
@@ -21,7 +27,7 @@ cargo test
 cargo clippy --all-targets -- -D warnings
 ```
 
-The deliberately low-contrast second example exits 1. The strict example exits 2 because most semantic token pairs are not explicitly supplied. Once reviewed and ready for distribution, a CI job can invoke the built binary on each checked-in theme file.
+The deliberately low-contrast second example exits 1. The strict example exits 2 because most semantic token pairs are not explicitly supplied. A CI job can invoke the installed binary on each checked-in theme file.
 
 | Exit | Meaning |
 |---|---|
@@ -86,4 +92,4 @@ Add `--offline` as the last argument if the Cargo dependency cache is already hy
 
 ## License and reproducibility
 
-Project code is [Apache-2.0](LICENSE). The [Apache](LICENSE-APACHE) and [MIT](LICENSE-SHADCN-MIT) notices for upstream palette data are retained; see [THIRD_PARTY.md](THIRD_PARTY.md). The initial implementation was developed with Codex assistance; contributions and future releases require accountable maintainer review. Test results are evidence for the behavior exercised, not certification or evidence of adoption. The current code has a local `publish = false` guard to prevent accidental publication. There is not yet evidence of independent adoption; useful human-maintained releases and user feedback would be the next steps.
+Project code is [Apache-2.0](LICENSE). The [Apache](LICENSE-APACHE) and [MIT](LICENSE-SHADCN-MIT) notices for upstream palette data are retained; see [THIRD_PARTY.md](THIRD_PARTY.md). The initial implementation was developed with Codex assistance; contributions and future releases require accountable maintainer review. Test results are evidence for the behavior exercised, not certification or evidence of adoption. Publication is manual and the manifest permits only the official crates.io registry; CI never publishes. There is not yet evidence of independent adoption; useful human-maintained releases and user feedback are the next steps.

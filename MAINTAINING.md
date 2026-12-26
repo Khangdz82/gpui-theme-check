@@ -34,7 +34,7 @@ Before any release:
 - [ ] Inspect the changelog, compatibility and baseline/coverage migration instructions.
 - [ ] Recheck that no personal paths/data, verification corpora, downloaded toolchains, target files, credentials or tokens are included in the package/repository. Ensure the repository's private-vulnerability reporting/contact is usable before directing people to it.
 - [ ] Verify repository metadata points to the actual public project and recheck the intended package name on crates.io before any release.
-- [ ] Obtain explicit maintainer approval before pushing a release, changing `publish = false`, creating a tag/release, or uploading to crates.io. The guard is intentionally still enabled.
+- [ ] Obtain explicit maintainer approval before pushing a release, changing registry restrictions, creating a tag/release, or uploading to crates.io. The manifest permits only the official crates.io registry and publication is manual. Run `cargo publish --locked --dry-run --registry crates-io` before an approved upload.
 - [ ] Configure any distribution account and credentials privately; never commit credentials or add automated publish/release workflows without separate review and authorization.
 
 After an authorized release, monitor real bug reports, reviews and adoption signals. Keep a reasonable support cadence that the maintainer actually can sustain, do not promise time commitments not agreed by the maintainer, and do not ask for artificial stars/downloads or manufactured contributions. External program eligibility must be assessed honestly using actual role, usage and maintenance evidence at the time of application.
