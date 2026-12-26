@@ -13,7 +13,7 @@ GPUI-RSX also offers a theme audit for RSX projects. This tool instead accepts p
 Using Windows, macOS or Linux with Rust installed, install a released crate version from crates.io (when available):
 
 ```sh
-cargo install gpui-theme-check --version 0.2.0 --locked
+cargo install gpui-theme-check --version 0.1.1 --locked
 ```
 
 To install directly from a checkout instead, use `cargo install --path . --locked`. Use the checkout to try the included examples and run the tests:
@@ -39,7 +39,7 @@ Pass one or more individual JSON theme paths for the same registry. Duplicate va
 
 ## Editor and theme compatibility (unreleased checkout features)
 
-These opt-in features are new in 0.2.0; 0.1.0 only supports the original component contrast checks. They still use GPUI Kit 1.1.0 at commit [694c973](https://github.com/longbridge/gpui-kit/tree/694c9733ec2b6d28ca06ad2b436ef51ffa0cef98) and GPUI 0.3.0.
+These opt-in features are new in the backward-compatible 0.1.1 update; 0.1.0 only supports the original component contrast checks. They still use GPUI Kit 1.1.0 at commit [694c973](https://github.com/longbridge/gpui-kit/tree/694c9733ec2b6d28ca06ad2b436ef51ffa0cef98) and GPUI 0.3.0.
 
 ```sh
 cargo run -- --editor --compatibility --json examples/editor.json
@@ -89,9 +89,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Library migration from 0.1.0 to 0.2.0
+### Library compatibility with 0.1.0
 
-Existing `audit_json` and `Options { boundaries: ... }` calls retain their original defaults and CLI schema-1 baselines remain compatible. To opt in, call `audit_json_with_options(json, Options::default(), AdvancedOptions { editor: true, compatibility: true })`. The public `Kind` enum has new `EditorText` and `EditorActiveLine` variants, so update exhaustive matches; `ThemeReport` has a new `diagnostics` field, so update any struct literals. These are source-level changes in this 0.2.0 minor version. Update downstream code before switching versions.
+The 0.1.0 `audit_json` signature, `Options`, `Kind` (only `Text` and `BoundaryCandidate`), `Check`, `ThemeReport`, `Report`, `Mode`, `Status` and `AuditError` public APIs are unchanged; exhaustive matches and existing struct literals remain valid. Ordinary CLI schema-1 baselines also remain compatible. To opt in, call `audit_json_with_options(json, Options::default(), AdvancedOptions { editor: true, compatibility: true })`. This function returns a separate `AdvancedReport` with `AdvancedThemeReport`, `AdvancedCheck`, `AdvancedKind` (including editor categories), and optional diagnostics. Advanced CLI reports use schema 2. Existing callers do not need to migrate; opting in requires using the new report types.
 
 ## Scope and limitations
 
@@ -100,7 +100,7 @@ Existing `audit_json` and `Options { boundaries: ... }` calls retain their origi
 - Computes WCAG relative luminance and contrast per [WCAG 2.2](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance). The thresholds are [4.5:1 for normal text](https://www.w3.org/TR/WCAG22/#contrast-minimum) and an opt-in [3:1 non-text candidate](https://www.w3.org/TR/WCAG22/#non-text-contrast). Passing a pair does not certify WCAG conformance. There are exceptions depending on actual component state, font sizes, context, etc.
 - Source-over alpha compositing is an **estimate** in sRGB. Foreground alpha over an explicit opaque background is checked with an estimate note. If a translucent nested surface must be composited over the assumed root, the estimated ratio is shown but the pair is **not evaluated**. A translucent root is unknown and skipped where relevant. The real rendered parent surface, alpha blending/color space, gradients, inactive components and interaction states may differ.
 - A missing/null token may receive a default or a derived color inside Kit. This checker cannot infer every runtime fallback reliably, so it never marks such a missing pair as a pass. A theme-specific report must be followed by a rendered audit for full UI accessibility. It is not a complete JSON schema validator or runtime accessibility inspector.
-- The embedded palette is pinned; update it and run the regression/fixture tests when supporting newer Kit releases. The project targets Rust's 2024 edition and declares Rust 1.85.0 as MSRV. The release checks cover 34 unit/integration tests plus a runnable library doctest, and actual Rust 1.85.0 and 1.100.0 on Windows are local validation targets. Verify hosted CI on the exact commit you intend to release. The [hosted CI workflow](https://github.com/Khangdz82/gpui-theme-check/actions/workflows/ci.yml) runs Linux/macOS/Windows; check its actual results for the current commit rather than inferring cross-platform support from the local Windows tests.
+- The embedded palette is pinned; update it and run the regression/fixture tests when supporting newer Kit releases. The project targets Rust's 2024 edition and declares Rust 1.85.0 as MSRV. The release checks cover 36 unit/integration tests plus a runnable library doctest, and actual Rust 1.85.0 and 1.100.0 on Windows are local validation targets. Verify hosted CI on the exact commit you intend to release. The [hosted CI workflow](https://github.com/Khangdz82/gpui-theme-check/actions/workflows/ci.yml) runs Linux/macOS/Windows; check its actual results for the current commit rather than inferring cross-platform support from the local Windows tests.
 
 ## Contributing and maintenance
 

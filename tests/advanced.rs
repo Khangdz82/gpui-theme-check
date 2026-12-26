@@ -102,7 +102,9 @@ fn compatibility_distinguishes_schema_drift_ignored_keys_and_strict_policy() {
 
 #[test]
 fn editor_uses_actual_component_foreground_and_handles_alpha_conservatively() {
-    use gpui_theme_check::{AdvancedOptions, Kind, Options, Status, audit_json_with_options};
+    use gpui_theme_check::{
+        AdvancedKind, AdvancedOptions, Options, Status, audit_json_with_options,
+    };
     let json = |background: &str, active: &str, syntax: serde_json::Value| {
         serde_json::json!({"name":"Test","themes":[{"name":"Light","mode":"light",
             "colors":{"foreground":"black","background":"white"},
@@ -128,12 +130,12 @@ fn editor_uses_actual_component_foreground_and_handles_alpha_conservatively() {
     let checks = &report.themes[0].checks;
     let body = checks
         .iter()
-        .find(|c| c.foreground == "colors.foreground" && c.kind == Kind::EditorText)
+        .find(|c| c.foreground == "colors.foreground" && c.kind == AdvancedKind::EditorText)
         .unwrap();
     assert_eq!(body.ratio, Some(21.));
     let active = checks
         .iter()
-        .find(|c| c.foreground == "colors.foreground" && c.kind == Kind::EditorActiveLine)
+        .find(|c| c.foreground == "colors.foreground" && c.kind == AdvancedKind::EditorActiveLine)
         .unwrap();
     assert!((active.ratio.unwrap() - 4.6895).abs() < 0.001);
     assert!(
@@ -145,7 +147,9 @@ fn editor_uses_actual_component_foreground_and_handles_alpha_conservatively() {
     );
     let alpha_text = checks
         .iter()
-        .find(|c| c.foreground == "highlight.syntax.comment.color" && c.kind == Kind::EditorText)
+        .find(|c| {
+            c.foreground == "highlight.syntax.comment.color" && c.kind == AdvancedKind::EditorText
+        })
         .unwrap();
     assert_eq!(alpha_text.status, Status::Fail);
     assert!(
@@ -166,7 +170,10 @@ fn editor_uses_actual_component_foreground_and_handles_alpha_conservatively() {
         unknown.themes[0]
             .checks
             .iter()
-            .filter(|c| matches!(c.kind, Kind::EditorText | Kind::EditorActiveLine))
+            .filter(|c| matches!(
+                c.kind,
+                AdvancedKind::EditorText | AdvancedKind::EditorActiveLine
+            ))
             .all(|c| c.status == Status::NotEvaluated && c.ratio.is_none())
     );
 }
@@ -256,7 +263,8 @@ fn compatibility_validates_known_values_without_misclassifying_unknown_zed_field
             .iter()
             .filter(|c| matches!(
                 c.kind,
-                gpui_theme_check::Kind::EditorText | gpui_theme_check::Kind::EditorActiveLine
+                gpui_theme_check::AdvancedKind::EditorText
+                    | gpui_theme_check::AdvancedKind::EditorActiveLine
             ))
             .all(|c| c.ratio.is_none())
     );

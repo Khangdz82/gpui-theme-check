@@ -1,5 +1,6 @@
 use gpui_theme_check::{
-    AdvancedOptions, Check, Kind, Mode, Options, Report, Severity, Status, audit_json_with_options,
+    AdvancedCheck as Check, AdvancedKind as Kind, AdvancedOptions, AdvancedReport as Report, Mode,
+    Options, Severity, Status, audit_json_with_options,
 };
 use serde::{Deserialize, Serialize};
 use std::{

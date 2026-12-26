@@ -12,6 +12,105 @@ pub struct AdvancedOptions {
     pub compatibility: bool,
 }
 
+/// Additional check categories are kept separate from the 0.1.0 Kind enum,
+/// so existing exhaustive component-kind matches continue to compile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum AdvancedKind {
+    Text,
+    BoundaryCandidate,
+    EditorText,
+    EditorActiveLine,
+}
+
+impl From<Kind> for AdvancedKind {
+    fn from(value: Kind) -> Self {
+        match value {
+            Kind::Text => Self::Text,
+            Kind::BoundaryCandidate => Self::BoundaryCandidate,
+        }
+    }
+}
+
+/// Advanced report checks preserve the legacy JSON field names and may include
+/// editor-specific kinds. The original Check type is unchanged.
+#[derive(Debug, Serialize)]
+#[non_exhaustive]
+pub struct AdvancedCheck {
+    pub foreground: &'static str,
+    pub background: &'static str,
+    pub foreground_value: Option<String>,
+    pub background_value: Option<String>,
+    pub minimum: f64,
+    pub kind: AdvancedKind,
+    pub status: Status,
+    pub ratio: Option<f64>,
+    pub note: Option<String>,
+}
+impl From<Check> for AdvancedCheck {
+    fn from(value: Check) -> Self {
+        let Check {
+            foreground,
+            background,
+            foreground_value,
+            background_value,
+            minimum,
+            kind,
+            status,
+            ratio,
+            note,
+        } = value;
+        Self {
+            foreground,
+            background,
+            foreground_value,
+            background_value,
+            minimum,
+            kind: kind.into(),
+            status,
+            ratio,
+            note,
+        }
+    }
+}
+
+/// Opt-in result for one theme variant, including compatibility diagnostics.
+#[derive(Debug, Serialize)]
+#[non_exhaustive]
+pub struct AdvancedThemeReport {
+    pub name: String,
+    pub mode: Mode,
+    pub checks: Vec<AdvancedCheck>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub diagnostics: Vec<Diagnostic>,
+}
+impl AdvancedThemeReport {
+    pub fn failures(&self) -> usize {
+        self.checks
+            .iter()
+            .filter(|c| c.status == Status::Fail)
+            .count()
+    }
+    pub fn evaluated(&self) -> usize {
+        self.checks
+            .iter()
+            .filter(|c| c.status != Status::NotEvaluated)
+            .count()
+    }
+    pub fn not_evaluated(&self) -> usize {
+        self.checks.len() - self.evaluated()
+    }
+}
+
+/// Result of audit_json_with_options. Ordinary audit_json still returns Report.
+#[derive(Debug, Serialize)]
+#[non_exhaustive]
+pub struct AdvancedReport {
+    pub theme_set: String,
+    pub themes: Vec<AdvancedThemeReport>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Severity {
@@ -708,9 +807,9 @@ struct CandidateColor<'a> {
 fn editor_candidate(
     foreground: CandidateColor<'_>,
     background: CandidateColor<'_>,
-    kind: Kind,
+    kind: AdvancedKind,
     notes: Vec<String>,
-) -> Check {
+) -> AdvancedCheck {
     let mut notes = notes;
     let ratio = match (foreground.color, background.color) {
         (Some(fg), Some(bg)) if bg.alpha == 1. => {
@@ -735,7 +834,7 @@ fn editor_candidate(
         Some(_) => Status::Fail,
         None => Status::NotEvaluated,
     };
-    Check {
+    AdvancedCheck {
         foreground: foreground.key,
         background: background.key,
         foreground_value: foreground.value.map(str::to_owned),
@@ -748,7 +847,11 @@ fn editor_candidate(
     }
 }
 
-fn editor_checks(theme: &Theme, highlight: Option<&Value>, invalid_highlight: bool) -> Vec<Check> {
+fn editor_checks(
+    theme: &Theme,
+    highlight: Option<&Value>,
+    invalid_highlight: bool,
+) -> Vec<AdvancedCheck> {
     let ordinary_value = highlight
         .and_then(|h| h.get("editor.background"))
         .and_then(Value::as_str);
@@ -790,7 +893,7 @@ fn editor_checks(theme: &Theme, highlight: Option<&Value>, invalid_highlight: bo
                     value: ordinary_value,
                     color: ordinary,
                 },
-                Kind::EditorText,
+                AdvancedKind::EditorText,
                 base_notes.clone(),
             ));
             if active_color.is_some_and(|c| c.alpha < 1.) && active.is_some() {
@@ -815,7 +918,7 @@ fn editor_checks(theme: &Theme, highlight: Option<&Value>, invalid_highlight: bo
                     value: active_value,
                     color: active,
                 },
-                Kind::EditorActiveLine,
+                AdvancedKind::EditorActiveLine,
                 base_notes,
             ));
         };
@@ -859,7 +962,7 @@ pub(super) fn inspect(
     raw: &RawVariant,
     index: usize,
     options: AdvancedOptions,
-) -> (Vec<Check>, Vec<Diagnostic>) {
+) -> (Vec<AdvancedCheck>, Vec<Diagnostic>) {
     let root = format!("/themes/{index}");
     let highlight = raw.highlight.as_ref();
     let mut findings = Vec::new();

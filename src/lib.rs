@@ -3,7 +3,10 @@
 use serde::{Deserialize, Serialize};
 
 mod advanced;
-pub use advanced::{AdvancedOptions, Diagnostic, Severity};
+pub use advanced::{
+    AdvancedCheck, AdvancedKind, AdvancedOptions, AdvancedReport, AdvancedThemeReport, Diagnostic,
+    Severity,
+};
 use std::{
     collections::{BTreeMap, BTreeSet},
     error::Error,
@@ -244,8 +247,6 @@ pub enum Status {
 pub enum Kind {
     Text,
     BoundaryCandidate,
-    EditorText,
-    EditorActiveLine,
 }
 
 #[derive(Debug, Serialize)]
@@ -267,8 +268,6 @@ pub struct ThemeReport {
     pub name: String,
     pub mode: Mode,
     pub checks: Vec<Check>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub diagnostics: Vec<Diagnostic>,
 }
 
 impl ThemeReport {
@@ -413,49 +412,7 @@ fn evaluate(theme: &Theme, fg: &'static str, bg: &'static str, kind: Kind) -> Ch
     }
 }
 
-/// Check the explicitly declared semantic pairs in a GPUI Kit JSON theme set.
-/// This does not expand derived/default theme values or certify an entire UI.
-pub fn audit_json(json: &str, options: Options) -> Result<Report, AuditError> {
-    audit_json_with_options(json, options, AdvancedOptions::default())
-}
-
-/// Audit explicitly declared semantic colors plus optional editor and compatibility checks.
-/// The advanced modes are pinned to GPUI Kit 1.1.0; they do not certify rendered accessibility.
-///
-/// # Example
-///
-/// ```
-/// use gpui_theme_check::{audit_json_with_options, AdvancedOptions, Kind, Options, Status};
-/// let json = r##"{
-///   "name": "Example",
-///   "themes": [{ "name": "Light", "mode": "light",
-///     "colors": { "foreground": "black", "background": "white" },
-///     "highlight": { "editor.background": "#fff", "editor.active_line.background": "#f5f5f5",
-///       "syntax": { "link_uri": { "color": "#6a7293" } } } }]
-/// }"##;
-/// let report = audit_json_with_options(json, Options::default(),
-///     AdvancedOptions { editor: true, compatibility: true })?;
-/// let checks = &report.themes[0].checks;
-/// assert!(checks.iter().any(|c| c.foreground == "highlight.syntax.link_uri.color"
-///     && c.kind == Kind::EditorText && c.status == Status::Pass));
-/// assert!(checks.iter().any(|c| c.foreground == "highlight.syntax.link_uri.color"
-///     && c.kind == Kind::EditorActiveLine && c.status == Status::Fail));
-/// # Ok::<(), gpui_theme_check::AuditError>(())
-/// ```
-pub fn audit_json_with_options(
-    json: &str,
-    options: Options,
-    advanced_options: AdvancedOptions,
-) -> Result<Report, AuditError> {
-    let (input, raw) = if advanced_options.editor || advanced_options.compatibility {
-        let (input, raw) = advanced::parse_input(json).map_err(AuditError::Json)?;
-        (input, Some(raw))
-    } else {
-        (
-            serde_json::from_str::<ThemeSet>(json).map_err(AuditError::Json)?,
-            None,
-        )
-    };
+fn validate_theme_set(input: &ThemeSet) -> Result<(), AuditError> {
     if input.themes.is_empty() {
         return Err(AuditError::EmptyThemes);
     }
@@ -468,22 +425,96 @@ pub fn audit_json_with_options(
             return Err(AuditError::DuplicateVariantName(theme.name.clone()));
         }
     }
+    Ok(())
+}
+
+fn component_checks(theme: &Theme, options: Options) -> Vec<Check> {
+    let mut checks = TEXT_PAIRS
+        .iter()
+        .map(|&(fg, bg)| evaluate(theme, fg, bg, Kind::Text))
+        .collect::<Vec<_>>();
+    if options.boundaries {
+        checks.extend(
+            BOUNDARY_PAIRS
+                .iter()
+                .map(|&(fg, bg)| evaluate(theme, fg, bg, Kind::BoundaryCandidate)),
+        );
+    }
+    checks
+}
+
+/// Check the explicitly declared semantic pairs in a GPUI Kit JSON theme set.
+/// This does not expand derived/default theme values or certify an entire UI.
+/// The original 0.1.0 public types and signature are preserved.
+pub fn audit_json(json: &str, options: Options) -> Result<Report, AuditError> {
+    let input: ThemeSet = serde_json::from_str(json).map_err(AuditError::Json)?;
+    validate_theme_set(&input)?;
+    let themes = input
+        .themes
+        .into_iter()
+        .map(|theme| {
+            let checks = component_checks(&theme, options);
+            ThemeReport {
+                name: theme.name,
+                mode: theme.mode,
+                checks,
+            }
+        })
+        .collect();
+    Ok(Report {
+        theme_set: input.name,
+        themes,
+    })
+}
+
+/// Audit explicitly declared semantic colors plus optional editor and compatibility checks.
+/// Returns a separate AdvancedReport; the original Report and Kind are unchanged.
+/// The advanced modes are pinned to GPUI Kit 1.1.0; they do not certify rendered accessibility.
+///
+/// # Example
+///
+/// ```
+/// use gpui_theme_check::{audit_json_with_options, AdvancedOptions, AdvancedKind, Options, Status};
+/// let json = r##"{
+///   "name": "Example",
+///   "themes": [{ "name": "Light", "mode": "light",
+///     "colors": { "foreground": "black", "background": "white" },
+///     "highlight": { "editor.background": "#fff", "editor.active_line.background": "#f5f5f5",
+///       "syntax": { "link_uri": { "color": "#6a7293" } } } }]
+/// }"##;
+/// let report = audit_json_with_options(json, Options::default(),
+///     AdvancedOptions { editor: true, compatibility: true })?;
+/// let checks = &report.themes[0].checks;
+/// assert!(checks.iter().any(|c| c.foreground == "highlight.syntax.link_uri.color"
+///     && c.kind == AdvancedKind::EditorText && c.status == Status::Pass));
+/// assert!(checks.iter().any(|c| c.foreground == "highlight.syntax.link_uri.color"
+///     && c.kind == AdvancedKind::EditorActiveLine && c.status == Status::Fail));
+/// # Ok::<(), gpui_theme_check::AuditError>(())
+/// ```
+pub fn audit_json_with_options(
+    json: &str,
+    options: Options,
+    advanced_options: AdvancedOptions,
+) -> Result<AdvancedReport, AuditError> {
+    let (input, raw) = if advanced_options.editor || advanced_options.compatibility {
+        let (input, raw) = advanced::parse_input(json).map_err(AuditError::Json)?;
+        (input, Some(raw))
+    } else {
+        (
+            serde_json::from_str::<ThemeSet>(json).map_err(AuditError::Json)?,
+            None,
+        )
+    };
+    validate_theme_set(&input)?;
     let themes = input
         .themes
         .into_iter()
         .enumerate()
         .map(|(index, theme)| {
-            let mut checks = TEXT_PAIRS
-                .iter()
-                .map(|&(fg, bg)| evaluate(&theme, fg, bg, Kind::Text))
+            let mut checks = component_checks(&theme, options)
+                .into_iter()
+                .map(AdvancedCheck::from)
                 .collect::<Vec<_>>();
-            if options.boundaries {
-                checks.extend(
-                    BOUNDARY_PAIRS
-                        .iter()
-                        .map(|&(fg, bg)| evaluate(&theme, fg, bg, Kind::BoundaryCandidate)),
-                );
-            }
             let diagnostics = if let Some(ref raw) = raw {
                 let (extra_checks, findings) =
                     advanced::inspect(&theme, &raw[index], index, advanced_options);
@@ -492,7 +523,7 @@ pub fn audit_json_with_options(
             } else {
                 Vec::new()
             };
-            ThemeReport {
+            AdvancedThemeReport {
                 name: theme.name,
                 mode: theme.mode,
                 checks,
@@ -500,7 +531,7 @@ pub fn audit_json_with_options(
             }
         })
         .collect();
-    Ok(Report {
+    Ok(AdvancedReport {
         theme_set: input.name,
         themes,
     })
