@@ -614,3 +614,104 @@ fn malformed_baseline_cannot_hide_duplicate_checks_or_coverage_loss() {
     assert_eq!(gap.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&gap.stderr).contains("NEW COVERAGE GAP"));
 }
+
+#[test]
+fn omitted_variant_mode_matches_explicit_light_across_cli_and_library() {
+    use gpui_theme_check::{Options, audit_json};
+    let files = TestFiles::new();
+    let mut input = serde_json::json!({"name":"Set","themes":[{"name":"Variant",
+      "colors":{"foreground":"black","background":"white"},
+      "highlight":{"editor.background":"#fff","editor.active_line.background":"#eee","syntax":{}}
+    }]});
+    let implicit = input.to_string();
+    input["themes"][0]["mode"] = "light".into();
+    let explicit = input.to_string();
+    let ordinary =
+        |s: &str| serde_json::to_value(audit_json(s, Options::default()).unwrap()).unwrap();
+    assert_eq!(ordinary(&implicit), ordinary(&explicit));
+    for flags in [
+        &["--json"][..],
+        &["--json", "--strict-compatibility"][..],
+        &["--json", "--editor"][..],
+    ] {
+        files.write(&explicit);
+        let before = files.run(flags);
+        files.write(&implicit);
+        let after = files.run(flags);
+        assert_eq!(before.status.code(), Some(0));
+        assert_eq!(
+            after.status.code(),
+            Some(0),
+            "{}",
+            String::from_utf8_lossy(&after.stderr)
+        );
+        assert_eq!(before.stdout, after.stdout);
+        std::fs::write(files.baseline(), before.stdout).unwrap();
+        assert_eq!(files.compare(flags).status.code(), Some(0));
+    }
+}
+
+#[test]
+fn omitted_component_colors_report_unknown_coverage_not_a_pass() {
+    use gpui_theme_check::{Options, audit_json};
+    let files = TestFiles::new();
+    let implicit = r#"{"name":"Set","themes":[{"name":"Variant","mode":"dark"}]}"#;
+    let explicit = r#"{"name":"Set","themes":[{"name":"Variant","mode":"dark","colors":{}}]}"#;
+    let report = audit_json(implicit, Options::default()).unwrap();
+    assert_eq!(report.themes[0].evaluated(), 0);
+    assert_eq!(report.themes[0].not_evaluated(), 17);
+    for flags in [
+        &["--json"][..],
+        &["--json", "--compatibility"][..],
+        &["--json", "--editor"][..],
+    ] {
+        files.write(explicit);
+        let before = files.run(flags);
+        files.write(implicit);
+        let after = files.run(flags);
+        assert_eq!(after.status.code(), Some(2));
+        assert_eq!(before.stdout, after.stdout);
+        let report: serde_json::Value = serde_json::from_slice(&after.stdout).unwrap();
+        assert_eq!(report[0]["summary"]["evaluated"], 0);
+    }
+    files.write(r#"{"name":"Set","themes":[{"name":"Variant","mode":"dark","colors":{"foreground":"white","background":"black"}}]}"#);
+    let prior = files.run(&["--json"]);
+    assert_eq!(prior.status.code(), Some(0));
+    std::fs::write(files.baseline(), prior.stdout).unwrap();
+    files.write(implicit);
+    let gap = files.compare(&[]);
+    assert_eq!(gap.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&gap.stderr).contains("NEW COVERAGE GAP"));
+}
+
+#[test]
+fn invalid_explicit_mode_or_colors_do_not_receive_omission_defaults() {
+    let files = TestFiles::new();
+    for (key, invalid) in [
+        ("mode", serde_json::Value::Null),
+        ("mode", "night".into()),
+        ("colors", serde_json::Value::Null),
+        ("colors", serde_json::json!([])),
+    ] {
+        let mut input = serde_json::json!({"name":"Set","themes":[{"name":"Variant","mode":"light","colors":{"foreground":"black","background":"white"}}]});
+        input["themes"][0][key] = invalid;
+        files.write(&input.to_string());
+        for flags in [&["--json"][..], &["--json", "--compatibility"][..]] {
+            let output = files.run(flags);
+            assert_eq!(output.status.code(), Some(2));
+            if key == "colors" && flags.len() > 1 {
+                let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+                let diagnostics = report[0]["report"]["themes"][0]["diagnostics"]
+                    .as_array()
+                    .unwrap();
+                assert!(
+                    diagnostics
+                        .iter()
+                        .any(|d| d["code"] == "invalid_colors" && d["severity"] == "error")
+                );
+            } else {
+                assert!(output.stdout.is_empty());
+            }
+        }
+    }
+}

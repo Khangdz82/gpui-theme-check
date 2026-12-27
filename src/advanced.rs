@@ -401,10 +401,16 @@ struct AdvancedInput {
 #[derive(Deserialize)]
 struct AdvancedVariant {
     name: String,
+    #[serde(default = "super::default_theme_mode")]
     mode: Mode,
+    #[serde(default = "empty_color_object")]
     colors: UniqueValue,
     #[serde(default)]
     highlight: Option<UniqueValue>,
+}
+
+fn empty_color_object() -> UniqueValue {
+    UniqueValue(Value::Object(Map::new()))
 }
 
 pub(super) struct RawVariant {

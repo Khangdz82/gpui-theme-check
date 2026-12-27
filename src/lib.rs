@@ -192,8 +192,9 @@ struct ThemeSet {
 #[derive(Debug, Deserialize)]
 struct Theme {
     name: String,
+    #[serde(default = "default_theme_mode")]
     mode: Mode,
-    #[serde(deserialize_with = "unique_colors")]
+    #[serde(default, deserialize_with = "unique_colors")]
     colors: BTreeMap<String, Option<String>>,
 }
 
@@ -202,6 +203,12 @@ struct Theme {
 pub enum Mode {
     Light,
     Dark,
+}
+
+// GPUI Kit 1.1 ThemeConfig defaults omitted fields; ThemeMode defaults to Light.
+// Keep wire defaults private and keep invalid explicit values on the error path.
+fn default_theme_mode() -> Mode {
+    Mode::Light
 }
 
 fn unique_colors<'de, D: serde::Deserializer<'de>>(
@@ -802,7 +809,7 @@ mod contrast_invariants {
             r#"{"name":"set","themes":[]}"#,
             r#"{"name":"","themes":[{"name":"Light","mode":"light","colors":{}}]}"#,
             r#"{"name":"set","themes":[{"name":"Light","mode":"invalid","colors":{}}]}"#,
-            r#"{"name":"set","themes":[{"name":"Light","colors":{}}]}"#,
+            r#"{"name":"set","themes":[{"name":"Light","mode":null,"colors":{}}]}"#,
             r#"{"name":"set","themes":[{"name":"Light","mode":"light","colors":{"foreground":"white","foreground":null}}]}"#,
             r#"{"name":"set","themes":[{"name":"Light","mode":"light","colors":{}},{"name":"Light","mode":"dark","colors":{}}]}"#,
         ] {

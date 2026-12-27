@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- Match [GPUI Kit 1.1.0 variant defaults](https://github.com/longbridge/gpui-kit/blob/694c9733ec2b6d28ca06ad2b436ef51ffa0cef98/crates/component/src/theme/schema.rs): an omitted `mode` now audits as light instead of rejecting a valid theme. An omitted `colors` object produces an explicit coverage report, not invented values or a passing verdict. Explicit malformed values are still rejected.
+- The public API, report schemas, and baseline identities for explicitly specified themes are unchanged.
+
 ## 0.1.1
 
 - Opt-in `--editor` audit for explicit editor background, active-line fill and recognized syntax colors with sRGB alpha estimates and unknown coverage.

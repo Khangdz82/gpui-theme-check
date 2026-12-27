@@ -13,7 +13,7 @@ GPUI-RSX also offers a theme audit for RSX projects. This tool instead accepts p
 Using Windows, macOS or Linux with Rust installed, install a released crate version from crates.io (when available):
 
 ```sh
-cargo install gpui-theme-check --version 0.1.1 --locked
+cargo install gpui-theme-check --version 0.1.2 --locked
 ```
 
 To install directly from a checkout instead, use `cargo install --path . --locked`. Use the checkout to try the included examples and run the tests:
@@ -35,11 +35,13 @@ The deliberately low-contrast second example exits 1. The strict example exits 2
 | 1 | Absolute mode: at least one evaluated pair missed its target (including an enabled advisory boundary pair). Baseline mode: a newly low evaluated pair. |
 | 2 | Invalid input/option (including duplicate variant names), no evaluated pairs for a variant, strict incomplete audit, baseline mismatch, new coverage gap, or enabled compatibility error (including strict warnings). Takes precedence over exit 1. |
 
+Since 0.1.2, an omitted variant `mode` means `light`, as in GPUI Kit. An omitted `colors` map is treated as empty: no component colors are inferred and the CLI exits 2 for missing coverage. An explicit `null` is not an omission. The [pinned generated schema](https://github.com/longbridge/gpui-kit/blob/694c9733ec2b6d28ca06ad2b436ef51ffa0cef98/.theme-schema.json) lists both fields as required; this checker follows the pinned runtime rather than promising JSON Schema validation.
+
 Pass one or more individual JSON theme paths for the same registry. Duplicate variant names are input errors because GPUI Kit keeps the first matching name. Audit unrelated projects separately. `--json` emits per-file summary counts, report schema and palette revision, raw token values, stable per-pair status, unrounded ratio and notes. `--boundaries` adds **advisory candidates** at 3:1: input border, muted foreground and ring against the root background. A low candidate is not a claim about any specific rendered control. By default, the 17 selected text pairs use the conservative normal-text 4.5:1 threshold. The muted foreground/root pair has a text rule because Kit uses it for some text labels; when boundary checking is enabled it also has a separate boundary candidate with a different threshold.
 
-## Editor and theme compatibility (unreleased checkout features)
+## Editor and theme compatibility
 
-These opt-in features are new in the backward-compatible 0.1.1 update; 0.1.0 only supports the original component contrast checks. They still use GPUI Kit 1.1.0 at commit [694c973](https://github.com/longbridge/gpui-kit/tree/694c9733ec2b6d28ca06ad2b436ef51ffa0cef98) and GPUI 0.3.0.
+These opt-in features were added in 0.1.1; 0.1.0 only supports the original component contrast checks. They still use GPUI Kit 1.1.0 at commit [694c973](https://github.com/longbridge/gpui-kit/tree/694c9733ec2b6d28ca06ad2b436ef51ffa0cef98) and GPUI 0.3.0.
 
 ```sh
 cargo run -- --editor --compatibility --json examples/editor.json
@@ -100,7 +102,7 @@ The 0.1.0 `audit_json` signature, `Options`, `Kind` (only `Text` and `BoundaryCa
 - Computes WCAG relative luminance and contrast per [WCAG 2.2](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance). The thresholds are [4.5:1 for normal text](https://www.w3.org/TR/WCAG22/#contrast-minimum) and an opt-in [3:1 non-text candidate](https://www.w3.org/TR/WCAG22/#non-text-contrast). Passing a pair does not certify WCAG conformance. There are exceptions depending on actual component state, font sizes, context, etc.
 - Source-over alpha compositing is an **estimate** in sRGB. Foreground alpha over an explicit opaque background is checked with an estimate note. If a translucent nested surface must be composited over the assumed root, the estimated ratio is shown but the pair is **not evaluated**. A translucent root is unknown and skipped where relevant. The real rendered parent surface, alpha blending/color space, gradients, inactive components and interaction states may differ.
 - A missing/null token may receive a default or a derived color inside Kit. This checker cannot infer every runtime fallback reliably, so it never marks such a missing pair as a pass. A theme-specific report must be followed by a rendered audit for full UI accessibility. It is not a complete JSON schema validator or runtime accessibility inspector.
-- The embedded palette is pinned; update it and run the regression/fixture tests when supporting newer Kit releases. The project targets Rust's 2024 edition and declares Rust 1.85.0 as MSRV. The release checks cover 36 unit/integration tests plus a runnable library doctest, and actual Rust 1.85.0 and 1.100.0 on Windows are local validation targets. Verify hosted CI on the exact commit you intend to release. The [hosted CI workflow](https://github.com/Khangdz82/gpui-theme-check/actions/workflows/ci.yml) runs Linux/macOS/Windows; check its actual results for the current commit rather than inferring cross-platform support from the local Windows tests.
+- The embedded palette is pinned; update it and run the regression/fixture tests when supporting newer Kit releases. The project targets Rust's 2024 edition and declares Rust 1.85.0 as MSRV. The release checks cover 39 unit/integration tests plus a runnable library doctest, and actual Rust 1.85.0 and 1.100.0 on Windows are local validation targets. Verify hosted CI on the exact commit you intend to release. The [hosted CI workflow](https://github.com/Khangdz82/gpui-theme-check/actions/workflows/ci.yml) runs Linux/macOS/Windows; check its actual results for the current commit rather than inferring cross-platform support from the local Windows tests.
 
 ## Contributing and maintenance
 
